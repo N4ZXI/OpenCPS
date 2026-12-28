@@ -1,0 +1,16 @@
+# Personal radio data and local caches (never commit these)
+backups/
+saved/
+data/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Local tools and logs
+.freebuff/
+*.log
+.DS_Store
