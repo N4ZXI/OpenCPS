@@ -25,9 +25,26 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // Fixed signing key for every OpenCPS build (debug and release).
+    // The same key is used on every computer, so a new APK installs over an
+    // older one and keeps the app data (backups, saved files, data).
+    // The keystore is public on purpose. Use it only for OpenCPS.
+    signingConfigs {
+        create("opencps") {
+            storeFile = rootProject.file("keystore/opencps-release.jks")
+            storePassword = "opencps"
+            keyAlias = "opencps"
+            keyPassword = "opencps"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("opencps")
+        }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("opencps")
         }
     }
 }
