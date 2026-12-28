@@ -77,7 +77,7 @@ Download `OpenCPS-1.2.0-android.apk` from the [latest release](https://github.co
 
 Install and use:
 
-1. Copy `OpenCPS-1.2.0-android.apk` to the tablet, or run `adb install -r OpenCPS-1.2.0-android.apk`. Allow install from unknown apps if Android asks.
+1. Copy `OpenCPS-1.2.0-android.apk` to the tablet, or run `adb install -r OpenCPS-1.2.0-android.apk`. Allow install from unknown apps if Android asks. To update, install the new APK the same way without uninstalling first: the app's data, including `backups/`, is kept. If Android says the signatures do not match, the APK was signed with another key; see [Android signing key](#android-signing-key).
 2. Connect the programming cable to the tablet with a USB-C adapter (the tablet must support USB host).
 3. Turn the radio on and leave it on a normal channel, not in a menu.
 4. Open **OpenCPS** and press **Read radio**, choose `Ch34x USB serial`, and press **Start reading**.
@@ -93,7 +93,31 @@ cd android
 gradle :app:assembleDebug
 ```
 
-The build copies `app.py`, `radioforge/` and `web/` into the APK. Chaquopy downloads Python 3.11 for the build. Set `ANDROID_HOME` to your Android SDK, or write `sdk.dir=/path/to/android-sdk` in `android/local.properties`. The APK is debug-signed for testing.
+The build copies `app.py`, `radioforge/` and `web/` into the APK. Chaquopy downloads Python 3.11 for the build. Set `ANDROID_HOME` to your Android SDK, or write `sdk.dir=/path/to/android-sdk` in `android/local.properties`.
+
+### Android signing key
+
+Every OpenCPS Android build, debug or release, is signed with one fixed key. The key is in `android/keystore/opencps-release.jks` and `android/app/build.gradle.kts` uses it for both build types. Keep this key for all future releases.
+
+| Item | Value |
+| --- | --- |
+| Keystore file | `android/keystore/opencps-release.jks` |
+| Keystore password | `opencps` |
+| Key alias | `opencps` |
+| Key password | `opencps` |
+| Certificate SHA-256 | `A2:E2:E2:64:F3:F2:01:D2:9A:04:ED:63:F6:1B:B4:46:CA:5D:27:C1:EF:99:E2:69:BC:68:EF:B0:D7:ED:72:2F` |
+
+Because the key is the same in every build, a new APK installs over the old app with `adb install -r` or a normal file install. Android keeps the app's `backups/`, `saved/` and `data/` folders. Do not uninstall the app to update it. Uninstalling deletes these folders.
+
+This key was the first key that signed the OpenCPS Android app (version 1.1.0 on the test tablet). Releases up to 1.2.0 were built with a temporary key, so those APKs do not install over 1.1.0. Releases after the signing-key change do.
+
+The keystore is public in this repository on purpose, so anyone can build an APK that updates an installed OpenCPS app. It is not a secret and gives no access to user data. Use it only to sign OpenCPS, not for other apps.
+
+To check the key in an APK:
+
+```bash
+apksigner verify --print-certs OpenCPS-1.2.0-android.apk
+```
 
 ## First use with the radio
 
@@ -185,6 +209,7 @@ Buttons are in the Channels shortcut panel and the DMR contacts toolbar.
 | `web/` | Browser UI (HTML, CSS and JavaScript; no build step). |
 | `web/opencps-splash.webp` | OpenCPS banner for the README, the desktop opening splash and the Android app. |
 | `android/` | Android app project: WebView, USB serial bridge (Java) and Chaquopy Python entry point. |
+| `android/keystore/opencps-release.jks` | Fixed Android signing key for all debug and release builds. |
 | `packaging/` | Build script and template for the single-file installer (`python3 packaging/build_installer.py`). |
 | `tests/` | Updater tests (`python3 -m unittest discover tests`). |
 | `backups/` | Radio backups and pre-write safety copies (`.bin`). Not in git. |
