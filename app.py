@@ -21,6 +21,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+mimetypes.add_type("image/webp", ".webp")
+
 from radioforge import __version__, codec, repeaters, serial_link, shortcuts, updater
 from radioforge import settings_defs as sd
 from radioforge.util import clamp_name, format_mhz, parse_mhz, uid

@@ -10,6 +10,9 @@ __pycache__/
 venv/
 *.egg-info/
 
+# Build output
+dist/
+
 # Local tools and logs
 .freebuff/
 *.log

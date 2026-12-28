@@ -3,6 +3,17 @@
 All notable changes to OpenCPS are recorded here. OpenCPS uses
 [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 
+## [1.1.0] - 2026-12-28
+
+### Added
+
+- Opening splash with the OpenCPS graphic at half size, centered on the screen,
+  that stays for at least 4 seconds while the app loads.
+- Single-file Linux installer `OpenCPS-1.1.0-installer.run`: installs into
+  `~/.local/share/OpenCPS`, bundles `pyserial`, adds an applications-menu
+  launcher and the `opencps` command. Build files in `packaging/`.
+- OpenCPS banner graphic at the top of `README.md`.
+
 ## [1.0.0] - 2026-12-28
 
 First public release.

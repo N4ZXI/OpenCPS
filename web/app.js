@@ -131,14 +131,14 @@
     const allCh = allChannels();
     if (!S.repTarget || !zones.some((z) => z.uid === S.repTarget)) S.repTarget = '';
   }
-  async function refresh() {
+  async function refresh(opts) {
     const state = await apiGet('/api/state');
     S.data = state; S.cp = state.codeplug; S.meta = state.meta; S.radio = state.radio;
     S.settingById = {};
     for (const g of S.meta.settings.tabs) for (const it of g.items) S.settingById[it.id] = it;
     // Drop pending setting edits only when the radio/file changed underneath them.
     pruneState();
-    render();
+    if (!opts || !opts.deferRender) render();
   }
   const allChannels = () => (S.cp?.zones || []).flatMap((z) => z.channels);
   const currentZone = () => S.cp.zones.find((z) => z.uid === S.zoneUid) || S.cp.zones[0];
@@ -1362,11 +1362,16 @@
   window.addEventListener('hashchange', () => { if (!S.cp) return; if (currentView() !== 'channels') S.selectedChannels.clear(); window.scrollTo(0, 0); render(); });
 
   async function boot() {
-    try { await refresh(); }
-    catch (e) {
-      $('#app').innerHTML = `<div class="boot-screen"><div class="boot-mark">!</div><div class="boot-text" style="max-width:420px;text-align:center;line-height:1.6"><b>OpenCPS could not load.</b><br>${esc(e.message)}<br><br>Start the server with <code>python3 app.py</code> and reload this page.</div></div>`;
+    // Keep the opening splash on screen for at least 4 seconds while the app loads.
+    const minSplash = new Promise((resolve) => setTimeout(resolve, Math.max(0, 4000 - performance.now())));
+    let loadError = null;
+    try { await Promise.all([refresh({ deferRender: true }), minSplash]); }
+    catch (e) { loadError = e; await minSplash; }
+    if (loadError) {
+      $('#app').innerHTML = `<div class="boot-screen"><div class="boot-mark">!</div><div class="boot-text" style="max-width:420px;text-align:center;line-height:1.6"><b>OpenCPS could not load.</b><br>${esc(loadError.message)}<br><br>Start the server with <code>python3 app.py</code> and reload this page.</div></div>`;
       return;
     }
+    render();
     try {
       const st = await apiGet('/api/update/status');
       if (st && ['downloading', 'installing', 'restarting'].includes(st.status)) {

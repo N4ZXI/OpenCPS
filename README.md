@@ -1,8 +1,28 @@
+![OpenCPS for Linux — Open-Source Radio Programming & Configuration Suite](web/opencps-splash.webp)
+
 # OpenCPS
 
 A Linux programming tool for the **Radioddity GD-88** handheld and its companion mobile radio, the **Radioddity DB25-D**. It runs a small local web server and opens a browser interface. No cloud account or build step is needed.
 
-Project home: <https://github.com/N4ZXI/OpenCPS> · License: AGPL-3.0 · Current version: 1.0.0
+Project home: <https://github.com/N4ZXI/OpenCPS> · License: AGPL-3.0 · Current version: 1.1.0
+
+## Install (single-file installer)
+
+Download the installer from the [latest release](https://github.com/N4ZXI/OpenCPS/releases/latest):
+
+- **Installer file:** `OpenCPS-1.1.0-installer.run`
+
+Install for your user, with no administrator rights:
+
+1. Download `OpenCPS-1.1.0-installer.run`.
+2. If your browser removes the execute permission, right-click the file, open **Properties → Permissions**, and enable **Allow executing file as program**. You can also skip this step.
+3. Double-click the file and choose **Run**, or run `bash OpenCPS-1.1.0-installer.run`.
+
+The installer sets up OpenCPS in `~/.local/share/OpenCPS`, adds **OpenCPS** to the applications menu, and installs the `opencps` command in `~/.local/bin`. It bundles `pyserial`, so you do not need `pip install`. When you install again, it keeps `backups/`, `saved/` and `data/`.
+
+To install in another folder: `bash OpenCPS-1.1.0-installer.run --dir /path/to/OpenCPS`.
+
+Start **OpenCPS** from the applications menu, or run `opencps` (or `~/.local/share/OpenCPS/opencps`). Self-update in **Settings → Updates** works with the installed copy.
 
 ## Requirements
 
@@ -13,7 +33,7 @@ Project home: <https://github.com/N4ZXI/OpenCPS> · License: AGPL-3.0 · Current
 - Your user must be able to open the serial port. On most distributions add yourself to the `dialout` group, then log out and in again:
   `sudo usermod -aG dialout "$USER"`
 
-## Start
+## Start from source
 
 ```bash
 python3 -m pip install -r requirements.txt
@@ -135,6 +155,8 @@ Buttons are in the Channels shortcut panel and the DMR contacts toolbar.
 | `radioforge/repeaters.py` | Geocoding and HearHam repeater search/add. |
 | `radioforge/updater.py` | GitHub release check, download, safe install and rollback copy. |
 | `web/` | Browser UI (HTML, CSS and JavaScript; no build step). |
+| `web/opencps-splash.webp` | OpenCPS banner for the README and opening splash. |
+| `packaging/` | Build script and template for the single-file installer (`python3 packaging/build_installer.py`). |
 | `tests/` | Updater tests (`python3 -m unittest discover tests`). |
 | `backups/` | Radio backups and pre-write safety copies (`.bin`). Not in git. |
 | `saved/` | Files saved with **Save a copy**. Not in git. |
