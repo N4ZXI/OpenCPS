@@ -3,6 +3,15 @@
 All notable changes to OpenCPS are recorded here. OpenCPS uses
 [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 
+## [Unreleased]
+
+### Changed
+
+- Android builds use one fixed signing key (`android/keystore/opencps-release.jks`)
+  for debug and release APKs. A new APK now installs over the old app and keeps
+  its backups and other app data. The key and its passwords are documented in
+  `README.md` under **Android signing key**.
+
 ## [1.2.0] - 2026-12-28
 
 ### Added
