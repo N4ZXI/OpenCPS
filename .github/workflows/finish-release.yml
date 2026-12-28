@@ -1,0 +1,49 @@
+name: Finish release
+
+on:
+  push:
+    paths:
+      - .assemble-trigger
+
+permissions:
+  contents: write
+
+jobs:
+  finish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rebuild images and patch web app
+        run: |
+          set -euo pipefail
+          cp .assemble/release-notes.md /tmp/notes.md
+          cat .assemble/banner-* | base64 -d > web/opencps-splash.webp
+          echo "a1f8d94bcf6ee61fb8472da0d9ac3e0644032a9d1516efd486a69244f0db7bcf  web/opencps-splash.webp" | sha256sum -c -
+          base64 -d .assemble/icon.b64 > web/icon.png
+          echo "ce14871b07d8b9142ec6b83624f7ac066a05c16466b61190fa08a708d3081929  web/icon.png" | sha256sum -c -
+          python3 .assemble/patch_app.py
+          python3 .assemble/patch_misc.py
+          python3 -m compileall -q app.py radioforge
+          node --check web/app.js
+          python3 -m unittest tests.test_updater -q
+      - name: Build installer
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet pyserial==3.5
+          python3 packaging/build_installer.py
+      - name: Commit program files
+        run: |
+          set -euo pipefail
+          git rm -r .assemble
+          git rm -f .assemble-trigger .github/workflows/finish-release.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/app.js web/opencps-splash.webp web/icon.png .gitignore CHANGELOG.md README.md app.py radioforge/__init__.py web/index.html web/styles.css
+          git commit -m "Add splash graphic, 4-second splash, and installer build files"
+          git push
+      - name: Publish v1.1.0 release with installer
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release create v1.1.0 --target "$(git rev-parse HEAD)" --title "OpenCPS 1.1.0" --notes-file /tmp/notes.md dist/OpenCPS-1.1.0-installer.run
