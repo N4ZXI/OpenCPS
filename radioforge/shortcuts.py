@@ -47,6 +47,20 @@ def _gmrs() -> list[dict[str, Any]]:
     return chans
 
 
+def _dots() -> list[dict[str, Any]]:
+    # The 15 standard VHF and UHF business "dot" channels (the GD-88 DOT-FREQ list).
+    return [
+        _ch("Red Dot", "151.6250", wide=True), _ch("Purple", "151.9550", wide=True),
+        _ch("Blue", "154.5700", wide=True), _ch("Green", "154.6000", wide=True),
+        _ch("White", "462.5750", wide=True), _ch("Black", "462.6250", wide=True),
+        _ch("Orange", "462.6750", wide=True), _ch("Brown", "464.5000", wide=True),
+        _ch("Yellow", "464.5500", wide=True), _ch("J", "467.7625", wide=True),
+        _ch("K", "467.8125", wide=True), _ch("S-Silver", "467.8500", wide=True),
+        _ch("S-Gold", "467.8750", wide=True), _ch("S-Red", "467.9000", wide=True),
+        _ch("S-Blue", "467.9250", wide=True),
+    ]
+
+
 BLOCKS: dict[str, dict[str, Any]] = {
     "murs": {
         "id": "murs", "title": "MURS", "zone": "MURS", "badge": "5 channels",
@@ -95,8 +109,14 @@ BLOCKS: dict[str, dict[str, Any]] = {
             _ch("70CM .500", "446.5000", wide=True),
         ],
     },
+    "dots": {
+        "id": "dots", "title": "Dot-Frequencies", "zone": "DOT-FREQ", "badge": "15 channels",
+        "description": "The 15 VHF and UHF business \"dot\" channels: 4 VHF and 11 UHF simplex frequencies.",
+        "note": "Wide FM simplex, high power. In the US, the business band needs a Part 90 licence, except Blue and Green (also MURS, 2 W) and White, Black and Orange (GMRS). Check the rules for your country.",
+        "channels": _dots(),
+    },
 }
-BLOCK_ORDER = ["murs", "gmrs", "weather", "calling_2m", "calling_440"]
+BLOCK_ORDER = ["murs", "gmrs", "weather", "calling_2m", "calling_440", "dots"]
 
 
 def public_blocks() -> list[dict[str, Any]]:

@@ -1,26 +1,27 @@
-![OpenCPS for Linux — Open-Source Radio Programming & Configuration Suite](web/opencps-splash.webp)
+![OpenCPS for Linux and Android — Open-Source Radio Programming & Configuration Suite](web/opencps-splash.webp)
 
 # OpenCPS
 
-A Linux programming tool for the **Radioddity GD-88** handheld and its companion mobile radio, the **Radioddity DB25-D**. It runs a small local web server and opens a browser interface. No cloud account or build step is needed.
+A Linux and Android programming tool for the **Radioddity GD-88** handheld and its companion mobile radio, the **Radioddity DB25-D**. It runs a small local web server and opens a browser interface. No cloud account or build step is needed.
 
-Project home: <https://github.com/N4ZXI/OpenCPS> · License: AGPL-3.0 · Current version: 1.1.0
+Project home: <https://github.com/N4ZXI/OpenCPS> · License: AGPL-3.0 · Current version: 1.2.0
 
 ## Install (single-file installer)
 
-Download the installer from the [latest release](https://github.com/N4ZXI/OpenCPS/releases/latest):
+Download the installer or the Android app from the [latest release](https://github.com/N4ZXI/OpenCPS/releases/latest):
 
-- **Installer file:** `OpenCPS-1.1.0-installer.run`
+- **Installer file:** `OpenCPS-1.2.0-installer.run`
+- **Android app:** `OpenCPS-1.2.0-android.apk`
 
 Install for your user, with no administrator rights:
 
-1. Download `OpenCPS-1.1.0-installer.run`.
+1. Download `OpenCPS-1.2.0-installer.run`.
 2. If your browser removes the execute permission, right-click the file, open **Properties → Permissions**, and enable **Allow executing file as program**. You can also skip this step.
-3. Double-click the file and choose **Run**, or run `bash OpenCPS-1.1.0-installer.run`.
+3. Double-click the file and choose **Run**, or run `bash OpenCPS-1.2.0-installer.run`.
 
 The installer sets up OpenCPS in `~/.local/share/OpenCPS`, adds **OpenCPS** to the applications menu, and installs the `opencps` command in `~/.local/bin`. It bundles `pyserial`, so you do not need `pip install`. When you install again, it keeps `backups/`, `saved/` and `data/`.
 
-To install in another folder: `bash OpenCPS-1.1.0-installer.run --dir /path/to/OpenCPS`.
+To install in another folder: `bash OpenCPS-1.2.0-installer.run --dir /path/to/OpenCPS`.
 
 Start **OpenCPS** from the applications menu, or run `opencps` (or `~/.local/share/OpenCPS/opencps`). Self-update in **Settings → Updates** works with the installed copy.
 
@@ -68,6 +69,32 @@ Open **Settings → Updates** and press **Check for updates**. OpenCPS asks GitH
 
 You can also update a git clone by hand with `git pull`, or download a release archive from GitHub and replace the program files. Keep your `backups/`, `saved/` and `data/` folders.
 
+## Android tablet or phone
+
+Download `OpenCPS-1.2.0-android.apk` from the [latest release](https://github.com/N4ZXI/OpenCPS/releases/latest) (Android 8.0 or newer, arm64 and armv7). The app runs the same Python server and web interface inside the app and shows them in a full-screen WebView, with the same opening splash as the desktop app.
+
+**No USB driver install is needed.** The APK contains its own USB serial driver for the CH340 chip in the GD-88 cable (and for CP2102, FTDI and PL2303 cables). Android sees the cable as `Ch34x USB serial`; the app opens it directly with USB host permission.
+
+Install and use:
+
+1. Copy `OpenCPS-1.2.0-android.apk` to the tablet, or run `adb install -r OpenCPS-1.2.0-android.apk`. Allow install from unknown apps if Android asks.
+2. Connect the programming cable to the tablet with a USB-C adapter (the tablet must support USB host).
+3. Turn the radio on and leave it on a normal channel, not in a menu.
+4. Open **OpenCPS** and press **Read radio**, choose `Ch34x USB serial`, and press **Start reading**.
+5. Tap **OK** when Android asks **Allow OpenCPS to access USB Serial?**.
+6. If Android asks **Open Meshtastic to handle USB Serial?**, tap **Cancel** and do not tick "Always open". Meshtastic can take the port from OpenCPS.
+7. A read takes about 20–40 seconds. A backup is saved in the app's `backups/` folder. **Save a copy** can export files to the tablet's Downloads folder.
+8. To write, tap **Write radio**, tick the confirmation box and press **Start writing**. The app saves a safety copy in `backups/` first and checks the radio's checksum at the end. A write takes about 40 seconds. The radio restarts by itself. Wait about 30 seconds, then read it again and compare.
+
+Build from source with Gradle 8.7 or newer, JDK 17 or newer, and an Android SDK that has platform 35:
+
+```bash
+cd android
+gradle :app:assembleDebug
+```
+
+The build copies `app.py`, `radioforge/` and `web/` into the APK. Chaquopy downloads Python 3.11 for the build. Set `ANDROID_HOME` to your Android SDK, or write `sdk.dir=/path/to/android-sdk` in `android/local.properties`. The APK is debug-signed for testing.
+
 ## First use with the radio
 
 1. Plug the cable into the radio and the computer. Turn the radio on and leave it on a channel, not in a menu.
@@ -100,6 +127,7 @@ Add a ready-made set of channels in one step, either into a new zone or at the e
 | NOAA Weather | 7 | The seven US weather channels, receive only. |
 | 2 m Calling | 5 | 146.520 MHz national simplex calling frequency plus common 2 m simplex spots. |
 | 70 cm Calling | 5 | 446.000 MHz national simplex calling frequency plus common 70 cm simplex spots. |
+| Dot-Frequencies | 15 | The VHF and UHF business "dot" channels: Red Dot, Purple, Blue, Green, White, Black, Orange, Brown, Yellow, J, K, S-Silver, S-Gold, S-Red and S-Blue. The same list as the DOT-FREQ group on a GD-88. |
 
 Each block shows a preview before you add it. Existing channels are not changed. Check the rules for your country and set local repeater tones under Channels.
 
@@ -151,11 +179,12 @@ Buttons are in the Channels shortcut panel and the DMR contacts toolbar.
 | `radioforge/codec.py` | GD-88/DB25-D memory image decode/encode and model operations. |
 | `radioforge/serial_link.py` | Serial cable protocol: identify, read, write, checksum. |
 | `radioforge/settings_defs.py` | Setting definitions, read/write rules and help text. |
-| `radioforge/shortcuts.py` | MURS, GMRS, weather, calling blocks and CSV import/export. |
+| `radioforge/shortcuts.py` | MURS, GMRS, weather, calling and dot-frequency blocks and CSV import/export. |
 | `radioforge/repeaters.py` | Geocoding and HearHam repeater search/add. |
 | `radioforge/updater.py` | GitHub release check, download, safe install and rollback copy. |
 | `web/` | Browser UI (HTML, CSS and JavaScript; no build step). |
-| `web/opencps-splash.webp` | OpenCPS banner for the README and opening splash. |
+| `web/opencps-splash.webp` | OpenCPS banner for the README, the desktop opening splash and the Android app. |
+| `android/` | Android app project: WebView, USB serial bridge (Java) and Chaquopy Python entry point. |
 | `packaging/` | Build script and template for the single-file installer (`python3 packaging/build_installer.py`). |
 | `tests/` | Updater tests (`python3 -m unittest discover tests`). |
 | `backups/` | Radio backups and pre-write safety copies (`.bin`). Not in git. |
@@ -166,7 +195,7 @@ Buttons are in the Channels shortcut panel and the DMR contacts toolbar.
 
 ## Compatibility and limits
 
-- **GD-88**: tested with a real radio running firmware `B49E.D6T.EOPSAB.018` (63 memory pages, 129,024 bytes, 11 zones and 379 channels in the original backup). Read, decode and byte-identical re-encode are verified against that backup.
+- **GD-88**: tested with a real radio running firmware `B49E.D6T.EOPSAB.018` (63 memory pages, 129,024 bytes, 11 zones and 379 channels in the original backup). Read, decode and byte-identical re-encode are verified against that backup. Read and write are verified from the Linux app and from the Android app on a tablet; after a write, the read-back matches the image sent.
 - **DB25-D**: the mobile companion uses the same codeplug layout and serial protocol. The tool has GD-88 and DB25-D profiles, but it has **not been tested on a real DB25-D**. Read the original codeplug first, keep a backup, and check the result on the radio before relying on it.
 - The published channel layout is 16 zones × 250 channels; newer firmware accepts larger codeplugs (the tool allows up to 4,000 channels and 255 pages). The tool warns when the loaded codeplug is bigger than the published layout.
 - Contact names and channel/zone names are limited to 10 plain ASCII characters; the zone name limit is 10 characters.

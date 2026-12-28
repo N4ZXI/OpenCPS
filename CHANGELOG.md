@@ -3,6 +3,29 @@
 All notable changes to OpenCPS are recorded here. OpenCPS uses
 [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 
+## [1.2.0] - 2026-12-28
+
+### Added
+
+- Android app (`OpenCPS-1.2.0-android.apk`, Android 8.0 or newer): runs the same
+  Python server and web interface in a WebView. It has its own USB serial driver
+  for the CH340 cable, so no driver install is needed. Read and write work on the
+  tablet without a computer. Source in `android/`.
+- **Dot-Frequencies** shortcut block: the 15 VHF and UHF business "dot"
+  channels (4 VHF and 11 UHF). The channel list and names match the `DOT-FREQ`
+  group on the GD-88.
+- New OpenCPS splash graphic, "OpenCPS for Linux/Android", for the desktop
+  splash, the Android app and the top of `README.md`.
+
+### Fixed
+
+- Radio write from Android: the app now sends page 1 after the radio's 1.5 s
+  setup time and reads the model answer that comes with page 1, instead of
+  waiting for a separate banner that the radio does not send. The USB read
+  stays open for the whole wait. A write from the tablet now completes and the
+  read-back matches the image sent.
+- The **Start writing** button is enabled again when a write fails.
+
 ## [1.1.0] - 2026-12-28
 
 ### Added

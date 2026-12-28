@@ -6,7 +6,9 @@ Protocol (115200 baud, 8N1, DTR and RTS on):
     bytes 18 and 20,
   * each "Read" (4 bytes) returns one 2048-byte page; after the last page a
     final "Read" returns "ChecksumR" and a big-endian 32-bit sum of all bytes,
-  * "Flash Write" starts a transfer in the other direction: each 2048-byte page
+  * "Flash Write" starts a transfer in the other direction. The radio shows
+    "Flash Write" and needs about 1.5 s before it takes the first page. Page 1
+    is answered with the model banner and "Write"; each further 2048-byte page
     is answered with "Write", the last with "Check", then the rest of the
     "ChecksumW" label and a 32-bit sum follow. A short pause between pages keeps
     the radio from missing the next page.
@@ -17,11 +19,18 @@ normal to send the read request again when no answer arrives.
 
 from __future__ import annotations
 
+import json
 import re
 import time
 from typing import Any, Callable
 
 from . import codec
+
+try:  # Android app only: USB serial goes through the Java USB bridge.
+    from java import jclass as _jclass  # type: ignore
+    _USB_BRIDGE = _jclass("com.n4zxi.opencps.UsbBridge")
+except Exception:  # desktop: use pyserial
+    _USB_BRIDGE = None
 
 PAGE_SIZE = codec.PAGE_SIZE
 ADDRESS = 0x003C0000
@@ -30,6 +39,10 @@ BAUD = 115200
 PAGE_TIMEOUT = 10.0
 # The radio needs a little time between pages (seen on a GD-88, EOPSAB.018).
 PAGE_PAUSE = 0.05
+# After the write request the radio erases and shows "Flash Write". It takes
+# page 1 only after about 1.5 s; a page sent later still gets a "Write" answer
+# but is not written.
+WRITE_SETUP = 1.5
 
 
 class RadioError(Exception):
@@ -45,6 +58,15 @@ def _serial():
 
 
 def list_ports() -> list[dict[str, str]]:
+    if _USB_BRIDGE is not None:
+        try:
+            raw = json.loads(str(_USB_BRIDGE.listPortsJson()))
+        except Exception:
+            raw = []
+        return [
+            {"device": str(p.get("device", "")), "label": str(p.get("label", "")), "description": str(p.get("description", ""))}
+            for p in raw if isinstance(p, dict) and p.get("device")
+        ]
     serial = _serial()
     from serial.tools import list_ports as lp
     out = []
@@ -79,21 +101,104 @@ def profile_from_answer(answer: str) -> str | None:
     return None
 
 
+class _AndroidSerial:
+    """Minimal pyserial-like port for the Android USB bridge."""
+
+    def __init__(self) -> None:
+        self.port = ""
+        self.baudrate = BAUD
+        self.timeout = 5.0
+        self.write_timeout = 5
+        self._open = False
+
+    def open(self) -> None:
+        if _USB_BRIDGE is None:
+            raise RadioError("USB serial is only available in the Android app.")
+        try:
+            _USB_BRIDGE.open(str(self.port), int(self.baudrate), int((self.timeout or 5.0) * 1000))
+        except RadioError:
+            raise
+        except Exception as exc:
+            raise RadioError(str(exc)) from exc
+        self._open = True
+
+    def close(self) -> None:
+        if self._open:
+            try:
+                _USB_BRIDGE.close()
+            except Exception:
+                pass
+            self._open = False
+
+    def reset_input_buffer(self) -> None:
+        if self._open:
+            try:
+                _USB_BRIDGE.resetInput()
+            except Exception:
+                pass
+
+    def read(self, count: int) -> bytes:
+        if not self._open:
+            return b""
+        need = max(1, min(int(count), 4096))
+        timeout = self.timeout if self.timeout and self.timeout > 0 else 5.0
+        end = time.time() + timeout
+        buf = bytearray()
+        while len(buf) < need:
+            left = end - time.time()
+            if left <= 0:
+                break
+            # One long USB read: a 1 s window ends right when the radio's answer arrives.
+            ms = max(1, min(30000, int(left * 1000)))
+            started = time.time()
+            try:
+                data = _USB_BRIDGE.read(need - len(buf), ms)
+            except RadioError:
+                raise
+            except Exception as exc:
+                raise RadioError(str(exc)) from exc
+            if data is not None and len(data) > 0:
+                buf += bytes(data)
+            elif time.time() - started < 0.05:
+                # The bridge returned at once with no data; wait a little.
+                time.sleep(0.02)
+        return bytes(buf)
+
+    def write(self, data: bytes) -> int:
+        if not self._open:
+            return 0
+        try:
+            _USB_BRIDGE.write(bytes(data), int((self.write_timeout or 5) * 1000))
+        except RadioError:
+            raise
+        except Exception as exc:
+            raise RadioError(str(exc)) from exc
+        return len(data)
+
+    def flush(self) -> None:
+        pass
+
+
 class Cable:
     """An open serial port with helpers for exact-length reads and idle-delimited answers."""
 
     def __init__(self, port: str, timeout: float = 5.0):
-        serial = _serial()
-        self.s = serial.Serial()
-        self.s.port = port
-        self.s.baudrate = BAUD
-        self.s.bytesize = serial.EIGHTBITS
-        self.s.parity = serial.PARITY_NONE
-        self.s.stopbits = serial.STOPBITS_ONE
-        self.s.timeout = timeout
-        self.s.write_timeout = 5
-        self.s.dtr = True
-        self.s.rts = True
+        if _USB_BRIDGE is not None:
+            self.s: Any = _AndroidSerial()
+            self.s.port = port
+            self.s.timeout = timeout
+        else:
+            serial = _serial()
+            self.s = serial.Serial()
+            self.s.port = port
+            self.s.baudrate = BAUD
+            self.s.bytesize = serial.EIGHTBITS
+            self.s.parity = serial.PARITY_NONE
+            self.s.stopbits = serial.STOPBITS_ONE
+            self.s.timeout = timeout
+            self.s.write_timeout = 5
+            self.s.dtr = True
+            self.s.rts = True
         self.port = port
         self.s.open()
         self.s.reset_input_buffer()
@@ -152,11 +257,12 @@ class Cable:
         self.s.write(data)
         self.s.flush()
 
-    def start_request(self, request: bytes, wanted: Callable[[str], bool], what: str) -> str:
+    def start_request(self, request: bytes, wanted: Callable[[str], bool], what: str,
+                      first_timeout: float = 4.0, later_timeout: float = 2.0) -> str:
         """Send a request and wait for a useful answer. The first one may be lost."""
         for attempt in range(5):
             self.write(request)
-            ans = self.read_answer(first_timeout=4.0 if attempt == 0 else 2.0, idle=0.5)
+            ans = self.read_answer(first_timeout=first_timeout if attempt == 0 else later_timeout, idle=0.5)
             text = _text(ans)
             if text and wanted(text):
                 return text
@@ -249,14 +355,25 @@ def write_memory(port: str, image: bytes, on_progress: Callable[[int, int], None
     try:
         with Cable(port) as cable:
             req = write_request(ADDRESS, pages)
-            text = cable.start_request(req, lambda t: "Write" in t and profile_from_answer(t) is not None, "no answer to the write request")
-            # start_request stops at silence; the radio accepts only after "Write" appears in the answer.
+            # Send the request once: a further request sent during the erase would be taken for
+            # page data. The radio answers with its banner only together with page 1.
+            cable.write(req)
+            time.sleep(WRITE_SETUP)
             total_sum = 0
             for p in range(pages):
                 page = image[p * PAGE_SIZE:(p + 1) * PAGE_SIZE]
                 total_sum = (total_sum + sum(page)) & 0xFFFFFFFF
                 cable.write(page)
-                reply = _text(cable.read_exact(5, timeout=PAGE_TIMEOUT))
+                if p == 0:
+                    # Page 1 is answered with the model banner ("  Write_2M_...") and then
+                    # "Write"; the ack may come in the same answer or right after it.
+                    text = _text(cable.read_answer(first_timeout=5.0, idle=0.5))
+                    if "Write_2M_" in text:
+                        reply = "Write" if text.endswith("Write") else _text(cable.read_exact(5, timeout=3.0))
+                    else:
+                        reply = text[:5]
+                else:
+                    reply = _text(cable.read_exact(5, timeout=PAGE_TIMEOUT))
                 last = p == pages - 1
                 if last and reply == "Write":
                     reply = _text(cable.read_exact(5, timeout=PAGE_TIMEOUT))
